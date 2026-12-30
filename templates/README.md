@@ -1,9 +1,13 @@
 # 🖼️ Templates (Camada de Apresentação)
 
-Esta pasta armazena os arquivos HTML que o **Flask** processa e envia ao navegador através da função `render_template()`.
+Arquivos HTML renderizados pelo Flask via `render_template()`.
 
-## 📄 Arquivos
+## 📄 `index.html`
 
-* **`index.html`**: Estrutura principal da página da **BomplimentsAPI**. 
-  * Contém o formulário de busca (input numérico e botão de ação) e o contêiner onde o resultado é injetado dinamicamente.
-  * Utiliza a sintaxe Jinja2 (`{{ url_for('static', filename='...') }}`) para vincular o CSS e o JavaScript de forma dinâmica, garantindo que os caminhos funcionem em qualquer ambiente de hospedagem.
+Estrutura principal da **BomplimentsAPI**, montada pelo `app.create_app()` (que aponta `template_folder` para esta pasta na raiz do repo).
+
+- Busca por ID (`#searchInput`, `type="number"`, `min="1"`, `max="40"`) e botão `#buscar`.
+- Botões `#surpreenda` (elogio aleatório), `#copiar` e `#favoritar`, exibidos após um resultado.
+- `#result` com `aria-live="polite"` e `#feedback` para avisos curtos.
+- Seções opcionais `#guardados` (favoritos em `localStorage`) e `#explorar` (grade com filtro por categoria).
+- CSS e JS vinculados com `{{ url_for('static', filename='...') }}`, garantindo caminhos corretos em qualquer ambiente.

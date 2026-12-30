@@ -1,12 +1,14 @@
 # 🎨 Static (Recursos do Front-end)
 
-Esta pasta reúne os arquivos estáticos servidos diretamente ao navegador do cliente sem processamento no back-end.
+Arquivos servidos diretamente ao navegador, sem processamento no back-end.
 
 ## 📂 Organização
 
-* **`css/style.css`**: Define toda a identidade visual, layout centralizado em card, tipografia, cores e responsividade da interface.
-* **`js/script.js`**: Controla a interatividade da página:
-  * Captura o evento de clique no botão **Buscar**.
-  * Valida se o campo foi preenchido antes de enviar a requisição.
-  * Executa a chamada `fetch()` para a rota relativa `/elogios/<id>` com controle de *timeout* (`AbortController` de 30 segundos) e feedback visual de carregamento.
-  * Trata respostas de sucesso e mensagens de erro da API, exibindo o texto final na tela.
+- **`css/style.css`**: identidade visual roxa em degradê, card centralizado, tipografia (Google Fonts), estados `:hover`/`:focus-visible`, responsividade (input/botões empilham em telas < 480px) e placeholder decorativo em `#result:empty`.
+- **`js/script.js`**: interatividade da página:
+  - `fetch` com `AbortController` e timeout de **10s**, tratando `AbortError`, erros de rede e `dados.erro` da API.
+  - Busca por ID (`/elogios/<id>`), **Surpreenda-me** (`/elogios/aleatorio?chat_id=web&canal=web`) e tecla **Enter**.
+  - Botão **Copiar** via `navigator.clipboard` com feedback “Copiado ✔” por 2s.
+  - Favoritos em `localStorage` (painel “Guardados” consulta `/elogios/<id>`).
+  - Contador de elogios via `/healthz` e grade explorável com filtro por categoria via `/elogios?limite=100&categoria=...`.
+  - Renderização **sempre com `textContent`** (nunca `innerHTML` com dados da API), botões desabilitados durante o carregamento e reabilitados no `finally`.
