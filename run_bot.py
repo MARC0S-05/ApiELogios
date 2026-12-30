@@ -12,6 +12,7 @@ load_dotenv()
 logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO
 )
+log = logging.getLogger(__name__)
 
 
 def main() -> None:
@@ -22,7 +23,7 @@ def main() -> None:
         sys.exit(1)
 
     aplicacao = criar_aplicacao(config)
-    logging.info(
+    log.info(
         "Bot iniciado | API=%s | horário=%s %s | chats autorizados=%d",
         config.api_base_url,
         config.daily_hour,

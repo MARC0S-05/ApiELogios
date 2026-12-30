@@ -110,7 +110,7 @@ def aleatorio(
     if total(conn) == 0:
         raise NaoEncontrado("Nenhum elogio cadastrado")
 
-    chat_id, canal = str(chat_id), canal
+    chat_id = str(chat_id)
     nao_enviados = conn.execute(
         """
         SELECT e.* FROM elogios e
@@ -154,7 +154,7 @@ def criar(
 def atualizar(
     conn: sqlite3.Connection, id: int, mensagem=None, categoria=None
 ) -> dict:
-    existente = buscar(conn, id)
+    buscar(conn, id)
     campos, valores = [], []
 
     if mensagem is not None:
