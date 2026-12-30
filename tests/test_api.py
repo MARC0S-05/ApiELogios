@@ -109,6 +109,46 @@ def test_curtidas(client):
     assert client.post("/curtidas", json={}).status_code == 400
 
 
+def test_modo_somente_leitura(monkeypatch, tmp_path):
+    from api.app import create_app
+
+    monkeypatch.setenv("API_SOMENTE_LEITURA", "1")
+    cliente = create_app(database_path=tmp_path / "readonly.db").test_client()
+
+    assert cliente.get("/healthz").status_code == 200
+    assert cliente.get("/api/v1/elogios?limite=2").status_code == 200
+    assert cliente.get("/elogios/aleatorio").status_code == 200
+    assert cliente.get("/").status_code == 200
+
+    for metodo, rota, payload in [
+        ("post", "/api/v1/elogios", {"mensagem": "Bloqueado"}),
+        ("put", "/api/v1/elogios/1", {"mensagem": "Bloqueado"}),
+        ("delete", "/api/v1/elogios/1", None),
+        ("post", "/curtidas", {"elogio_id": 1}),
+    ]:
+        resp = getattr(cliente, metodo)(rota, json=payload)
+        assert resp.status_code == 403, (metodo, rota)
+        assert resp.get_json() == {"erro": "Esta API está em modo somente leitura"}
+
+
+def test_rate_limit(monkeypatch, tmp_path):
+    from api.app import create_app
+
+    monkeypatch.setenv("RATE_LIMIT_MAX", "2")
+    monkeypatch.setenv("RATE_LIMIT_WINDOW", "60")
+    cliente = create_app(database_path=tmp_path / "limit.db").test_client()
+
+    assert cliente.get("/healthz").status_code == 200
+    assert cliente.get("/healthz").status_code == 200
+    terceira = cliente.get("/healthz")
+    assert terceira.status_code == 429
+    assert "erro" in terceira.get_json()
+    assert int(terceira.headers["Retry-After"]) >= 1
+    # Site e estáticos não entram no limite
+    assert cliente.get("/").status_code == 200
+    assert cliente.get("/static/css/style.css").status_code == 200
+
+
 def test_blueprint_reutilizavel_em_prefixo_customizado(tmp_path):
     from flask import Flask
 

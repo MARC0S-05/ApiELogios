@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: api-elogios
+    runtime: docker
+    plan: free
+    branch: main
+    healthCheckPath: /healthz
+    envVars:
+      - key: API_SOMENTE_LEITURA
+        value: "1"
+      - key: DATABASE_PATH
+        value: /app/instance/elogios.db
+      - key: TZ
+        value: America/Sao_Paulo

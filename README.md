@@ -188,13 +188,28 @@ docker compose up -d --build
 - O volume `./instance:/app/instance` mantém o SQLite persistente mesmo ao recriar os containers.
 - Health check: `GET /healthz`.
 
-### Plataforma gratuita (Render)
+### Plataforma gratuita (Render) — site público protegido
 
-1. Crie um **Web Service** conectado a este repositório, runtime **Docker** (usa o `Dockerfile`).
-2. Variáveis de ambiente: `PORT` (a Render injeta), `DATABASE_PATH=/app/instance/elogios.db`, `TZ=America/Sao_Paulo`.
-3. Anexe um **Disk** persistente em `/app/instance` (sem disco, o banco some a cada deploy).
-4. Health Check Path: `/healthz`.
-5. Para o bot, suba um **Background Worker** (mesmo Dockerfile, Start Command `python run_bot.py`) com `BOT_TOKEN`, `ALLOWED_CHAT_IDS`, `API_BASE_URL=<URL pública da API>` e `DAILY_TZ`; ou mantenha o bot no compose/Raspberry apontando para a URL pública.
+O repositório inclui `render.yaml`, então o deploy pode ser feito por **Blueprint** ou manualmente:
+
+1. Entre na Render com o GitHub e clique em **New → Web Service** → selecione `MARC0S-05/ApiELogios` (branch `main`); ou use **New → Blueprint** e escolha este repositório.
+2. Runtime **Docker** (`Dockerfile`), plano **Free**, **Health Check Path:** `/healthz`.
+3. Variáveis de ambiente (nenhum segredo é necessário para o site):
+   ```text
+   API_SOMENTE_LEITURA=1
+   DATABASE_PATH=/app/instance/elogios.db
+   TZ=America/Sao_Paulo
+   ```
+   `PORT` é injetada automaticamente pela Render.
+4. Clique em **Create Web Service** e acesse a URL gerada (`https://api-elogios.onrender.com`).
+
+**Proteção para exposição pública:**
+- `API_SOMENTE_LEITURA=1` bloqueia `POST`, `PUT`, `DELETE` e `POST /curtidas` com `403 {"erro": "Esta API está em modo somente leitura"}`. Buscas, `/healthz` e `/elogios/aleatorio` continuam funcionando.
+- Rate limit leve em memória por IP: `RATE_LIMIT_MAX` (default `60`) requisições a cada `RATE_LIMIT_WINDOW` segundos (default `60`), com `429` e header `Retry-After`. `/` e `/static/` não são limitados. Com múltiplos workers, cada processo tem seu contador.
+
+**Limitações do plano Free:** o sistema de arquivos é efêmero (elogios criados/deletados somem no restart, mas o seed restaura os 40 iniciais) e o serviço hiberna após inatividade (~30s na primeira visita). Para persistência, use um plano com Disk persistente em `/app/instance`, PythonAnywhere ou um VPS.
+
+**Bot depois:** suba um **Background Worker** (mesmo Dockerfile, Start Command `python run_bot.py`) com `BOT_TOKEN`, `ALLOWED_CHAT_IDS`, `API_BASE_URL=<URL pública da API>` e `DAILY_TZ`; ou mantenha o bot no seu PC/compose apontando para a URL pública.
 
 > Nunca coloque o banco dentro da imagem nem commite `.env` ou `*.db`.
 

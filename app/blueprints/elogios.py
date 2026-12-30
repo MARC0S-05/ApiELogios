@@ -11,6 +11,11 @@ def _conn():
     return db.conectar(current_app.config["DATABASE_PATH"])
 
 
+def _exigir_escrita() -> None:
+    if current_app.config.get("API_SOMENTE_LEITURA"):
+        raise repo.ErroPermissao("Esta API está em modo somente leitura")
+
+
 def _param_int(nome: str, default: int) -> int:
     bruto = request.args.get(nome)
     if bruto is None:
@@ -63,6 +68,7 @@ def buscar_elogio(id):
 
 @elogios_bp.route("", methods=["POST"], strict_slashes=False)
 def criar_elogio():
+    _exigir_escrita()
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         raise repo.ErroValidacao("Payload JSON inválido; 'mensagem' é obrigatória")
@@ -81,6 +87,7 @@ def criar_elogio():
 
 @elogios_bp.route("/<int:id>", methods=["PUT"])
 def atualizar_elogio(id):
+    _exigir_escrita()
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         raise repo.ErroValidacao("Payload JSON inválido")
@@ -100,6 +107,7 @@ def atualizar_elogio(id):
 
 @elogios_bp.route("/<int:id>", methods=["DELETE"])
 def remover_elogio(id):
+    _exigir_escrita()
     conn = _conn()
     try:
         return jsonify({"removido": repo.remover(conn, id)})
@@ -109,6 +117,7 @@ def remover_elogio(id):
 
 @elogios_bp.route("/curtidas", methods=["POST"])
 def curtir_elogio():
+    _exigir_escrita()
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         raise repo.ErroValidacao("Payload JSON inválido")

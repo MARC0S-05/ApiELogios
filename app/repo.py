@@ -21,6 +21,10 @@ class Conflito(Exception):
     """Conflito de unicidade ou estado (HTTP 409)."""
 
 
+class ErroPermissao(PermissionError):
+    """Escrita bloqueada por política da API (HTTP 403)."""
+
+
 MAX_MENSAGEM = 300
 MAX_LIMITE = 100
 

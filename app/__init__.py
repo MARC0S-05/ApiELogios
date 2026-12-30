@@ -6,7 +6,10 @@ Montagem em outro projeto:
     app.register_blueprint(elogios_bp, url_prefix="/api/v1/elogios")
 """
 
-from flask import Flask, render_template, request
+import time
+from collections import defaultdict, deque
+
+from flask import Flask, jsonify, render_template, request
 from flask_cors import CORS
 
 from app import db, erros
@@ -40,6 +43,7 @@ def create_app(
         conn.close()
 
     erros.registrar(aplicacao)
+    _registrar_rate_limit(aplicacao)
     aplicacao.register_blueprint(saude_bp)
     aplicacao.register_blueprint(elogios_bp, url_prefix="/api/v1/elogios")
 
@@ -67,3 +71,35 @@ def create_app(
             return render_template("index.html")
 
     return aplicacao
+
+
+def _registrar_rate_limit(aplicacao: Flask) -> None:
+    """Rate limit leve em memória por IP, sem dependências externas.
+
+    Não limita o HTML nem os arquivos estáticos para não travar o carregamento
+    do site. Com múltiplos workers gunicorn, cada processo mantém seu contador.
+    """
+    historico: dict[str, deque[float]] = defaultdict(deque)
+
+    @aplicacao.before_request
+    def limitar():
+        if request.path == "/" or request.path.startswith("/static/"):
+            return None
+        max_req = aplicacao.config["RATE_LIMIT_MAX"]
+        janela = aplicacao.config["RATE_LIMIT_WINDOW"]
+        chave = request.remote_addr or "desconhecido"
+        agora = time.monotonic()
+        fila = historico[chave]
+        while fila and agora - fila[0] >= janela:
+            fila.popleft()
+        if len(fila) >= max_req:
+            resposta = jsonify(
+                {"erro": "Muitas requisições. Tenta de novo em instantes."}
+            )
+            resposta.status_code = 429
+            resposta.headers["Retry-After"] = str(
+                max(1, int(janela - (agora - fila[0])))
+            )
+            return resposta
+        fila.append(agora)
+        return None
