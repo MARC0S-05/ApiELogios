@@ -55,9 +55,6 @@ def criar_tabelas(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     conn.executescript(INDEX_SQL)
 
-    try:
-        from . import dados
-    except ImportError:
-        import dados
+    from . import dados
 
     dados.seed(conn)

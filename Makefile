@@ -12,6 +12,6 @@ lint:
 	$(PYTHON) -m ruff check .
 
 run:
-	$(PYTHON) api/app.py
+	$(PYTHON) wsgi.py
 
 dev: run

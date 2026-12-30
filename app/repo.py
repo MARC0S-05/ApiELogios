@@ -3,10 +3,7 @@
 import random
 import sqlite3
 
-try:
-    from . import dados
-except ImportError:
-    import dados
+from . import dados
 
 
 class ErroValidacao(ValueError):

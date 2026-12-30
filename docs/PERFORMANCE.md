@@ -4,17 +4,17 @@ Análise de complexidade das operações críticas do BomplimentsAPI, com observ
 
 ## Tabela de funções
 
-| Função | Operação | Custo atual observado | Gargalo | Ação proposta | Custo esperado |
-|---|---|---|---|---|---|
-| `repo.aleatorio` | Sorteio ponderado por curtidos + marcação em `enviados` | `O(N · E)` — para cada candidato, subconsulta `NOT EXISTS` em `enviados`; leituras repetidas ao longo do tempo | Subconsulta correlacionada `SELECT ... FROM enviados WHERE v.elogio_id = e.id AND v.chat_id = ? AND v.canal = ?` executada para cada linha de `elogios`; ao acumular envios, o `NOT EXISTS` escaneia mais linhas | Buscar os `elogio_id` já enviados do par `(chat_id, canal)` uma vez em um **set** (hash), montar o pool em memória e usar `random.choice`. Quando o pool esvazia, reiniciar o ciclo apagando o registro de enviados para esse par. | `O(N + E)` em leitura única + memória `O(N)`. A subconsulta `NOT EXISTS` some; a escolha passa a ser `O(1)` em média. |
-| `repo.listar` | `SELECT COUNT(*)` + `SELECT ... LIMIT/OFFSET` com filtro opcional por categoria | `O(N)` para `COUNT(*)` (varredura completa) + `O(página × limite)` para o offset. Sem índice em `categoria`, o filtro faz scan total da tabela. | Ausência de índice em `elogios(categoria)`. O `OFFSET` descarta linhas crescentemente à medida que `pagina` cresce. | Criar `INDEX IF NOT EXISTS idx_elogios_categoria ON elogios(categoria)`. Documentar que `OFFSET` é aceitável enquanto o banco permanecer ~40 itens; para volumes maiores, evoluir para **keyset pagination** (filtro `WHERE id > último_id`). | Filtro por categoria: `O(log N + página)`. `COUNT(*)` ainda é `O(N)` mas o banco é pequeno; aceitar ou substituir por contagem aproximada no futuro. |
-| `repo.buscar` | `WHERE id = ?` por chave primária | `O(1)` — índice B-tree da PK já garante busca constante. | Nenhum — a PK já está indexada. | Nenhuma mudança necessária. Apenas documentar. | `O(1)` (índice da PK). |
-| `repo.criar` / `atualizar` / `remover` | Insert/Update/Delete por PK | `O(log N)` por operação (index B-tree). | `remover()` deletava apenas `enviados`, deixando linhas órfãs em `curtidas` (sem `FOREIGN KEY ... ON DELETE CASCADE`). | Limpar também a tabela `curtidas` do elogio excluído; ou adicionar `FOREIGN KEY (elogio_id) REFERENCES elogios(id) ON DELETE CASCADE` na tabela `curtidas`. | `O(1)` por operação + limpeza consistente entre tabelas. |
-| `repo.registrar_curtida` | `INSERT OR IGNORE INTO curtidas (elogio_id, chat_id)` com constraint `UNIQUE (elogio_id, chat_id)` | `O(log N)` — escrita única com índice. | Nenhum; uso correto do índice único. | Adicionar índice de consulta no par `(chat_id, elogio_id)` para possíveis leituras futuras. | Escrita `O(log N)`; leitura rápida com índice composto. |
-| `db.criar_tabelas` | `executescript(SCHEMA)` + `seed()` | Seed compara mensagens em lista; busca linear `O(N)` para verificar se já existe. | Transformar a lista de mensagens em **set** para busca `O(1)` médio. | No `seed()`, carregar mensagens já existentes em um `set` e conferir `membro in set` ao invés de varredura linear. | Seed `O(N)` de construção do set + `O(1)` por verificação. |
-| Rate limiter (app/__init__.py) | `deque[float]` por IP com `popleft()` baseado em janela deslizante | Dicionário `historico` cresce com IPs sem limpeza quando fila esvazia (teórico; na prática irrelevante para escala do app). | Remover a chave do dicionário quando a fila ficar vazia, para não acumular memória com IPs inativos (micro-otimização). | No `before_request`, ao remover um elemento do `deque` e este ficar vazio, deletar a entrada do dicionário. | Memória `O(I)` onde `I` = IPs ativos (em vez de crescer indefinidamente). |
+| Função | Operação | Custo atual | Gargalo / observação | Custo antes da otimização |
+|---|---|---|---|---|
+| `repo.aleatorio` | Sorteio ponderado por curtidos + marcação em `enviados` | `O(N + E)` em leitura única + memória `O(N)`; escolha `O(1)` em média | Busca os `elogio_id` enviados ao par `(chat_id, canal)` em um **set** (hash) e monta o pool em memória; quando o pool esvazia, reinicia o ciclo apagando os enviados desse par | `O(N · E)` com subconsulta correlacionada `NOT EXISTS` por linha |
+| `repo.listar` | `SELECT COUNT(*)` + `SELECT ... LIMIT/OFFSET` com filtro opcional por categoria | Filtro por categoria `O(log N + página)`; `COUNT(*)` e `OFFSET` ainda `O(N)` | `OFFSET` é aceitável enquanto o banco permanecer ~40 itens; para volumes maiores, evoluir para **keyset pagination** (`WHERE id > último_id`) | Scan total da tabela ao filtrar sem índice em `categoria` |
+| `repo.buscar` | `WHERE id = ?` por chave primária | `O(1)` — índice B-tree da PK | Nenhum | `O(1)` |
+| `repo.criar` / `atualizar` / `remover` | Insert/Update/Delete por PK | `O(log N)` por operação + limpeza consistente de `enviados` e `curtidas` | `remover()` remove explicitamente as linhas dependentes (não há `ON DELETE CASCADE` no schema) | Deixava linhas órfãs em `curtidas` |
+| `repo.registrar_curtida` | `INSERT OR IGNORE INTO curtidas (elogio_id, chat_id)` com constraint `UNIQUE (elogio_id, chat_id)` | `O(log N)` — escrita única com índice | Uso correto do índice único; índice composto `(chat_id, elogio_id)` criado para leituras futuras | `O(log N)` |
+| `db.criar_tabelas` | `executescript(SCHEMA)` + `seed()` | Seed `O(N)` para construir o set + `O(1)` médio por verificação | Mensagens já existentes carregadas em um `set` antes do insert em lote | Busca linear `O(N)` por mensagem |
+| Rate limiter (app/__init__.py) | `deque[float]` por IP com `popleft()` baseado em janela deslizante | Memória `O(I)` onde `I` = IPs ativos | Chave do dicionário removida quando a fila esvazia, evitando crescimento com IPs inativos | Dicionário crescia indefinidamente |
 
-## Índices sugeridos (criação idempotente em `app/db.py`)
+## Índices criados (idempotentes em `app/db.py`)
 
 ```sql
 CREATE INDEX IF NOT EXISTS idx_elogios_categoria ON elogios(categoria);
@@ -71,18 +71,12 @@ return _item(escolhido)
 
 | Ponto | Custo/comportamento | Ação |
 |---|---|---|
-| `carregarGuardados` | `N + 1` chamadas HTTP (uma por favorito) | Documentado: para a escala atual (40 elogios) o custo é aceitável. Futuro endpoint `GET /elogios?ids=1,2,3` poderia reduzir para 1 requisição. |
-| `carregarGrade` | Requer `limite=100` a cada abertura do `<details>` | Cachear a lista em memória; requisitar novamente só ao mudar o filtro ou ao esgotar a cache. |
-| `requestJson` | `AbortController` por chamada | Manter; reutilizar controller em fluxos simples evita aborte desnecessário. |
+| `carregarGuardados` | `N + 1` chamadas HTTP (uma por favorito) | Para a escala atual (40 elogios) o custo é aceitável; futuro endpoint `GET /api/v1/elogios?ids=1,2,3` poderia reduzir para 1 requisição. |
+| `carregarGrade` | `limite=100` na primeira abertura ou troca de categoria | Já cacheado em memória (`gradeCache`); não refaz a requisição ao reabrir o `<details>` com o mesmo filtro. |
+| `requestJson` | `AbortController` por chamada | Manter timeout de 10s; reutilizar controller em fluxos simples evita abortes desnecessários. |
 | Renderização | `textContent` + `createElement` | Manter — é seguro e barato; não há `innerHTML` com dados da API. |
 
 ## Observações finais
 
 - O banco SQLite contém **40 elogios** (constante). Todos os custos `O(N)` são, na prática, `O(1)` fixo, mas a refatoração serve de base caso o catálogo cresça.
-- Os índices propostos são **idempotentes** (`IF NOT EXISTS`), seguros para aplicar em produção.
-- O banco de dados pode conter tabelas `reescritas` e `ia_uso` de versões anteriores (do ecossistema de bot). Elas não são mais usadas; para limpar, remova-as manualmente com:
-  ```sql
-  DROP TABLE IF EXISTS reescritas;
-  DROP TABLE IF EXISTS ia_uso;
-  ```
-  com a API parada.
+- Os índices criados são **idempotentes** (`IF NOT EXISTS`), seguros para aplicar em produção.

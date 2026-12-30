@@ -1,6 +1,6 @@
 # 💌 BomplimentsAPI
 
-App full-stack em **Python 3.12 + Flask** que entrega elogios por API REST e site. Organizado como monorepo: o núcleo (`app/`) é reutilizável em qualquer outro projeto Python e a entrada de dev (`api/app.py`) monta esse núcleo junto com o site.
+App full-stack em **Python 3.12 + Flask** que entrega elogios por API REST e site. O núcleo (`app/`) é reutilizável em qualquer outro projeto Python e `wsgi.py` é a entrada para dev e produção.
 
 - Persistência: **SQLite** (`instance/elogios.db`, WAL) com 40 elogios iniciais categorizados.
 - Front-end: HTML/CSS/JS vanilla, sem frameworks.
@@ -23,22 +23,18 @@ ApiElogios/
 │   └── blueprints/
 │       ├── elogios.py         # Blueprint "elogios" → /api/v1/elogios
 │       └── saude.py           # GET /healthz
-├── api/                       # entrada de dev
-│   ├── app.py                 # create_app() e entrypoint (python3 api/app.py)
-│   └── requirements.txt       # flask, flask-cors, gunicorn
 ├── templates/index.html       # interface web
 ├── static/css/style.css       # identidade visual roxa
 ├── static/js/script.js        # fetch, aleatório, copiar, favoritos, explorar
 ├── tests/                     # pytest da API
 ├── scripts/backup_db.sh       # backup consistente do SQLite com rotação
-├── scripts/benchmark.py       # benchmark simples das funções de repo
-├── docs/PERFORMANCE.md        # análise Big-O e resultados do benchmark
-├── wsgi.py                    # entrypoint WSGI (gunicorn)
+├── docs/PERFORMANCE.md        # análise Big-O das operações críticas
+├── wsgi.py                    # entrypoint WSGI (gunicorn) e dev local
 ├── Dockerfile, .dockerignore, docker-compose.yml
 ├── openapi.yaml               # contrato público v1
 ├── render.yaml                # Blueprint de deploy na Render
 ├── .env.example               # modelo de configuração (copie para .env)
-├── requirements.txt           # inclui api/requirements.txt
+├── requirements.txt           # flask, flask-cors, gunicorn
 ├── requirements-dev.txt       # pytest, pytest-cov, ruff
 ├── Makefile                   # make install / test / lint / run
 └── .github/workflows/tests.yml
@@ -52,7 +48,7 @@ ApiElogios/
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 make install                       # ou: pip install -r requirements.txt -r requirements-dev.txt
-make run                           # ou: make dev, ou: python3 api/app.py
+make run                           # ou: make dev, ou: python3 wsgi.py
 ```
 
 > O `Makefile` usa `PYTHON ?= python3`, então funciona tanto com o venv ativado quanto sem ele (desde que as dependências estejam instaladas).
@@ -120,7 +116,7 @@ curl -X POST http://127.0.0.1:5000/api/v1/elogios/curtidas \
 
 ## 🖼️ Site
 
-A página tem busca por ID, botão **✨ Surpreenda-me** (`/elogios/aleatorio`), **Copiar**, favoritos locais (`localStorage`), painel **Guardados**, exploração por categoria e contador de elogios (`/healthz`). Todo texto da API é inserido com `textContent` (nunca `innerHTML`), com `AbortController` (timeout de 10s) e estados de carregamento/erro.
+A página tem busca por ID, botão **✨ Surpreenda-me** (`/api/v1/elogios/aleatorio`), **Copiar**, favoritos locais (`localStorage`), painel **Guardados**, exploração por categoria e contador de elogios (`/healthz`). Todo texto da API é inserido com `textContent` (nunca `innerHTML`), com `AbortController` (timeout de 10s) e estados de carregamento/erro.
 
 ---
 
@@ -168,8 +164,6 @@ O repositório inclui `render.yaml`, então o deploy pode ser feito por **Bluepr
 
 O script usa a API de backup do `sqlite3` (consistente mesmo com WAL ativo). Para restaurar, pare a API, substitua `instance/elogios.db` pelo backup desejado e reinicie.
 
-> Se você usava uma versão anterior deste repositório com o bot, o banco antigo pode conter as tabelas `reescritas` e `ia_uso`. Elas não são mais criadas nem consultadas; para limpar, remova-as manualmente com `sqlite3 instance/elogios.db 'DROP TABLE IF EXISTS reescritas; DROP TABLE IF EXISTS ia_uso;'` com a API parada.
-
 ---
 
 ## ♻️ Reutilizar como módulo
@@ -190,4 +184,4 @@ site.config["DATABASE_PATH"] = "/dados/elogios.db"
 site.register_blueprint(elogios_bp, url_prefix="/api/v1/elogios")
 ```
 
-Em outro projeto, instale as dependências com `pip install -r api/requirements.txt` e aponte `DATABASE_PATH` para o banco desejado.
+Em outro projeto, instale as dependências com `pip install -r requirements.txt` e aponte `DATABASE_PATH` para o banco desejado.

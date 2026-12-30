@@ -89,10 +89,16 @@ def _registrar_rate_limit(aplicacao: Flask) -> None:
         janela = aplicacao.config["RATE_LIMIT_WINDOW"]
         chave = request.remote_addr or "desconhecido"
         agora = time.monotonic()
-        fila = historico[chave]
-        while fila and agora - fila[0] >= janela:
-            fila.popleft()
-        if len(fila) >= max_req:
+        fila = historico.get(chave)
+        if fila is not None:
+            while fila and agora - fila[0] >= janela:
+                fila.popleft()
+            if not fila:
+                del historico[chave]
+                fila = None
+        if fila is None:
+            fila = historico[chave] = deque()
+        elif len(fila) >= max_req:
             resposta = jsonify(
                 {"erro": "Muitas requisições. Tenta de novo em instantes."}
             )

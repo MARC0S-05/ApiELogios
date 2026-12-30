@@ -46,19 +46,13 @@ mensagens = [
     ("Você é Admirável", "amor"),
 ]
 
-elogios = [
-    {"mensagem": mensagem, "categoria": categoria}
-    for mensagem, categoria in mensagens
-]
-
-
 def seed(conn) -> int:
     """Insere apenas mensagens ainda não cadastradas. Retorna quantas inseriu."""
     existentes = {row[0] for row in conn.execute("SELECT mensagem FROM elogios")}
     novos = [
-        (item["mensagem"], item["categoria"])
-        for item in elogios
-        if item["mensagem"] not in existentes
+        (mensagem, categoria)
+        for mensagem, categoria in mensagens
+        if mensagem not in existentes
     ]
     if novos:
         conn.executemany(
