@@ -1,0 +1,1 @@
+"""Blueprints reutilizáveis do BomplimentsAPI."""

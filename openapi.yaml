@@ -1,0 +1,187 @@
+openapi: 3.0.3
+info:
+  title: BomplimentsAPI
+  version: 1.0.0
+  description: API REST de elogios (PT-BR). Erros sempre no formato {"erro": "..."}.
+servers:
+  - url: http://localhost:5000
+paths:
+  /healthz:
+    get:
+      summary: Saúde da API e total de elogios
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /api/v1/elogios:
+    get:
+      summary: Lista elogios com paginação e filtro por categoria
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, default: 1, minimum: 1 } }
+        - { name: limite, in: query, schema: { type: integer, default: 20, minimum: 1, maximum: 100 } }
+        - { name: categoria, in: query, schema: { type: string, enum: [amor, amizade, animo, trabalho, aparencia, familia, geral] } }
+      responses:
+        "200":
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListaElogios"
+        "400":
+          $ref: "#/components/responses/ErroValidacao"
+    post:
+      summary: Cria um novo elogio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CriarElogio"
+      responses:
+        "201":
+          description: Elogio criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Elogio"
+        "400":
+          $ref: "#/components/responses/ErroValidacao"
+        "409":
+          $ref: "#/components/responses/ErroConflito"
+  /api/v1/elogios/aleatorio:
+    get:
+      summary: Sorteia um elogio não enviado ao par (chat_id, canal) e registra o envio
+      parameters:
+        - { name: chat_id, in: query, schema: { type: string, default: web } }
+        - { name: canal, in: query, schema: { type: string, default: web } }
+      responses:
+        "200":
+          description: Elogio sorteado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Elogio"
+        "404":
+          $ref: "#/components/responses/ErroNaoEncontrado"
+  /api/v1/elogios/curtidas:
+    post:
+      summary: Registra curtida de um chat em um elogio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [elogio_id]
+              properties:
+                elogio_id: { type: integer, minimum: 1 }
+                chat_id: { type: string, default: web }
+      responses:
+        "201":
+          description: Curtida registrada
+        "400":
+          $ref: "#/components/responses/ErroValidacao"
+        "404":
+          $ref: "#/components/responses/ErroNaoEncontrado"
+  /api/v1/elogios/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      summary: Busca um elogio pelo ID
+      responses:
+        "200":
+          description: Elogio
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Elogio"
+        "404":
+          $ref: "#/components/responses/ErroNaoEncontrado"
+    put:
+      summary: Atualiza mensagem e/ou categoria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mensagem: { type: string, maxLength: 300 }
+                categoria: { type: string, enum: [amor, amizade, animo, trabalho, aparencia, familia, geral] }
+      responses:
+        "200":
+          description: Elogio atualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Elogio"
+        "400":
+          $ref: "#/components/responses/ErroValidacao"
+        "404":
+          $ref: "#/components/responses/ErroNaoEncontrado"
+        "409":
+          $ref: "#/components/responses/ErroConflito"
+    delete:
+      summary: Remove um elogio
+      responses:
+        "200":
+          description: '{"removido": id}'
+        "404":
+          $ref: "#/components/responses/ErroNaoEncontrado"
+components:
+  schemas:
+    Health:
+      type: object
+      properties:
+        status: { type: string, example: ok }
+        total: { type: integer }
+    Elogio:
+      type: object
+      properties:
+        id: { type: integer }
+        mensagem: { type: string }
+        categoria: { type: string }
+        created_at: { type: string }
+    ListaElogios:
+      type: object
+      properties:
+        total: { type: integer }
+        pagina: { type: integer }
+        limite: { type: integer }
+        itens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Elogio"
+    CriarElogio:
+      type: object
+      required: [mensagem]
+      properties:
+        mensagem: { type: string, minLength: 1, maxLength: 300 }
+        categoria: { type: string, enum: [amor, amizade, animo, trabalho, aparencia, familia, geral], default: geral }
+    Erro:
+      type: object
+      required: [erro]
+      properties:
+        erro: { type: string }
+  responses:
+    ErroValidacao:
+      description: Payload ou parâmetro inválido
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"
+    ErroNaoEncontrado:
+      description: Recurso não encontrado
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"
+    ErroConflito:
+      description: Mensagem duplicada
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"

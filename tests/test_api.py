@@ -109,6 +109,43 @@ def test_curtidas(client):
     assert client.post("/curtidas", json={}).status_code == 400
 
 
+def test_blueprint_reutilizavel_em_prefixo_customizado(tmp_path):
+    from flask import Flask
+
+    from app import create_app as criar_core
+    from app import db, erros
+    from app.blueprints.elogios import elogios_bp
+
+    dev = criar_core("development", database_path=tmp_path / "dev.db", serve_web=False)
+    teste = criar_core("testing", database_path=tmp_path / "test.db", serve_web=False)
+    assert dev.config["TESTING"] is False
+    assert teste.config["TESTING"] is True
+
+    minima = Flask(__name__)
+    minima.config["DATABASE_PATH"] = str(tmp_path / "custom.db")
+    with minima.app_context():
+        conn = db.conectar(minima.config["DATABASE_PATH"])
+        db.criar_tabelas(conn)
+        conn.close()
+    erros.registrar(minima)
+    minima.register_blueprint(elogios_bp, url_prefix="/outro/elogios")
+
+    cliente = minima.test_client()
+    resp = cliente.get("/outro/elogios?limite=2")
+    assert resp.status_code == 200
+    assert len(resp.get_json()["itens"]) == 2
+    assert cliente.get("/outro/elogios/99999").get_json() == {
+        "erro": "Elogio não encontrado"
+    }
+
+
+def test_contrato_v1_e_aviso_legado(client):
+    assert client.get("/api/v1/elogios?limite=2").get_json()["limite"] == 2
+    legado = client.get("/elogios?limite=2")
+    assert legado.status_code == 200
+    assert legado.headers.get("Deprecation") == "true"
+
+
 def test_persistencia_apos_reabrir(app, tmp_path):
     client = app.test_client()
     criado = client.post("/elogios", json={"mensagem": "Sobrevive ao restart"}).get_json()
