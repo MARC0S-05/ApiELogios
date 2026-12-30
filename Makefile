@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: install test lint run dev bot
+.PHONY: install test lint run dev
 
 install:
 	$(PYTHON) -m pip install -r requirements.txt -r requirements-dev.txt
@@ -15,6 +15,3 @@ run:
 	$(PYTHON) api/app.py
 
 dev: run
-
-bot:
-	$(PYTHON) run_bot.py

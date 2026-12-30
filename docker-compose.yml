@@ -15,20 +15,3 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
-
-  bot:
-    build: .
-    command: python run_bot.py
-    depends_on:
-      api:
-        condition: service_healthy
-    environment:
-      BOT_TOKEN: ${BOT_TOKEN}
-      ALLOWED_CHAT_IDS: ${ALLOWED_CHAT_IDS}
-      API_BASE_URL: http://api:5000
-      DAILY_HOUR: ${DAILY_HOUR:-08:15}
-      DAILY_TZ: ${DAILY_TZ:-America/Sao_Paulo}
-      TZ: ${TZ:-America/Sao_Paulo}
-    volumes:
-      - ./instance:/app/instance
-    restart: unless-stopped

@@ -19,4 +19,4 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Testes
-        run: pytest -q --cov=app --cov-fail-under=70
+        run: python -m pytest --cov=app --cov-fail-under=70

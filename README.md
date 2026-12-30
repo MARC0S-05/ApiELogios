@@ -1,54 +1,46 @@
 # 💌 BomplimentsAPI
 
-Mini app full-stack em **Python 3.12 + Flask** que entrega elogios por API REST, site e bot Telegram. Nasceu como um projeto único e hoje é organizado como **monorepo**: o núcleo (`app/`) é reutilizável em qualquer outro projeto Python, a API web (`api/`) consome esse núcleo, e o bot (`bot/`) fala com a API por HTTP.
+App full-stack em **Python 3.12 + Flask** que entrega elogios por API REST e site. Organizado como monorepo: o núcleo (`app/`) é reutilizável em qualquer outro projeto Python e a entrada de dev (`api/app.py`) monta esse núcleo junto com o site.
 
 - Persistência: **SQLite** (`instance/elogios.db`, WAL) com 40 elogios iniciais categorizados.
 - Front-end: HTML/CSS/JS vanilla, sem frameworks.
-- Canal principal: **Telegram** (envio diário + comandos), com adaptadores para e-mail e Discord e WhatsApp documentado.
 - Erros padronizados: `{"erro": "..."}`; mensagens e interface em **PT-BR**.
-- Segredos: **nunca** no repositório — tudo por variáveis de ambiente (`.env` no `.gitignore`).
+- Segredos: **nunca** no repositório — configuração por variáveis de ambiente (`.env` no `.gitignore`).
 
 ---
 
-## 🏗️ Estrutura real do monorepo
+## 🏗️ Estrutura do monorepo
 
 ```text
 ApiElogios/
 ├── app/                       # núcleo reutilizável (Blueprint)
 │   ├── __init__.py            # create_app(config_name, database_path, serve_web, legacy_routes)
 │   ├── config.py              # Development / Testing / Production
-│   ├── db.py                  # conexão SQLite (WAL), schema e criação de tabelas
+│   ├── db.py                  # conexão SQLite (WAL), índices, schema e seed
 │   ├── dados.py               # catálogo inicial (40 elogios) + seed idempotente
 │   ├── repo.py                # funções puras de acesso a dados + validações
 │   ├── erros.py               # handlers de erro em JSON
 │   └── blueprints/
 │       ├── elogios.py         # Blueprint "elogios" → /api/v1/elogios
 │       └── saude.py           # GET /healthz
-├── api/                       # app web + shims de compatibilidade
-│   ├── app.py                 # create_app() e entrypoint de dev (python api/app.py)
-│   ├── db.py, dados.py, repo.py  # re-exportam app.*
-│   └── requirements.txt
-├── bot/                       # integrações (consomem a API por HTTP)
-│   ├── config.py              # leitura de .env
-│   ├── client.py              # httpx.AsyncClient
-│   ├── bot.py                 # comandos, curtidas, reação ❤️ e job diário
-│   ├── persona.py             # personalização opcional com LLM + fallback
-│   ├── adapters/              # base, telegram, email, discord, whatsapp
-│   └── requirements.txt
+├── api/                       # entrada de dev
+│   ├── app.py                 # create_app() e entrypoint (python3 api/app.py)
+│   └── requirements.txt       # flask, flask-cors, gunicorn
 ├── templates/index.html       # interface web
 ├── static/css/style.css       # identidade visual roxa
 ├── static/js/script.js        # fetch, aleatório, copiar, favoritos, explorar
-├── data/fatos.json            # fatos para a IA (não sensível, editar antes de usar)
-├── tests/                     # pytest (API + bot)
+├── tests/                     # pytest da API
 ├── scripts/backup_db.sh       # backup consistente do SQLite com rotação
+├── scripts/benchmark.py       # benchmark simples das funções de repo
+├── docs/PERFORMANCE.md        # análise Big-O e resultados do benchmark
 ├── wsgi.py                    # entrypoint WSGI (gunicorn)
 ├── Dockerfile, .dockerignore, docker-compose.yml
 ├── openapi.yaml               # contrato público v1
-├── WHATSAPP.md                # notas sobre Cloud API oficial
+├── render.yaml                # Blueprint de deploy na Render
 ├── .env.example               # modelo de configuração (copie para .env)
-├── requirements.txt           # instala api/ + bot/
+├── requirements.txt           # inclui api/requirements.txt
 ├── requirements-dev.txt       # pytest, pytest-cov, ruff
-├── Makefile                   # make install / test / lint / run / bot
+├── Makefile                   # make install / test / lint / run
 └── .github/workflows/tests.yml
 ```
 
@@ -73,12 +65,12 @@ Variáveis úteis: `PORT` (default `5000`), `DATABASE_PATH` (default `instance/e
 ### Testes e lint
 
 ```bash
-make test                          # pytest -q
-make lint                          # ruff check .
-pytest -q --cov=app --cov-fail-under=70
+make test                          # python3 -m pytest -q
+make lint                          # python3 -m ruff check .
+python -m pytest --cov=app --cov-fail-under=70
 ```
 
-O GitHub Actions roda `ruff check .` e `pytest -q --cov=app --cov-fail-under=70` a cada push/PR.
+O GitHub Actions roda `ruff check .` e `python -m pytest --cov=app --cov-fail-under=70` a cada push/PR.
 
 ---
 
@@ -132,60 +124,17 @@ A página tem busca por ID, botão **✨ Surpreenda-me** (`/elogios/aleatorio`),
 
 ---
 
-## 🤖 Bot Telegram
-
-O bot depende da API rodando e consome tudo por HTTP.
-
-### 1. Criar o bot e liberar seu chat
-
-1. Fale com [@BotFather](https://t.me/BotFather) no Telegram, envie `/newbot` e copie o **token** gerado.
-2. Envie uma mensagem qualquer para o seu bot e descubra seu `chat_id`:
-   - acesse `https://api.telegram.org/bot<SEU_TOKEN>/getUpdates` no navegador;
-   - procure `"chat": {"id": 123456789, ...}`.
-3. Copie `.env.example` para `.env` e preencha:
-
-```text
-BOT_TOKEN=seu_token_do_botfather
-ALLOWED_CHAT_IDS=123456789
-API_BASE_URL=http://127.0.0.1:5000
-DAILY_HOUR=08:15
-DAILY_TZ=America/Sao_Paulo
-```
-
-> Chats fora de `ALLOWED_CHAT_IDS` são ignorados (o `chat_id` aparece no log para você liberar depois). Sem `BOT_TOKEN`, `python run_bot.py` exibe uma instrução clara em vez de stack trace.
-
-### 2. Rodar
-
-```bash
-make bot                       # ou: python run_bot.py
-```
-
-Comandos: `/start`, `/ajuda`, `/hoje`, `/surpresa`, `/mais`, `/curtir [nº]` (ou reação ❤️ na última mensagem), `/email <destino>` (quando SMTP configurado). Há rate limit de 10s por chat e job diário no horário/fuso configurados. Se a API cair, o bot loga, envia um fallback carinhoso e continua vivo.
-
-### Personalização opcional (IA)
-
-Preencha `OPENAI_API_KEY` (e opcionalmente `OPENAI_BASE_URL`, `OPENAI_MODEL`) no `.env` e edite `data/fatos.json` com apelido/gostos/datas reais. O módulo `bot/persona.py` reescreve o elogio com prompt curto e temperatura baixa, mantém cache por `(elogio_id, chat_id)` no dia e teto de 20 chamadas/dia. **Sem chave, com erro ou timeout, o bot envia o texto original** — a IA nunca impede o envio.
-
-### Outros canais
-
-- **E-mail:** configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` e opcionalmente `EMAIL_DIGEST_TO` (digest diário). Use `/email <destino>`.
-- **Discord:** adaptador opcional em `bot/adapters/discord.py` (`pip install discord.py` + `DISCORD_TOKEN`).
-- **WhatsApp:** apenas documentado em `WHATSAPP.md` (Meta Cloud API, templates aprovados, janela de 24h; sem bibliotecas não oficiais).
-
----
-
 ## 🐳 Deploy
 
-### Docker Compose (API + bot no mesmo host)
+### Docker Compose
 
 ```bash
-cp .env.example .env            # preencha BOT_TOKEN e ALLOWED_CHAT_IDS
+cp .env.example .env
 docker compose up -d --build
 ```
 
 - A API sobe em `http://localhost:5000` com `gunicorn -w 2` (usuário não-root).
-- O bot aguarda o healthcheck da API e usa `API_BASE_URL=http://api:5000`.
-- O volume `./instance:/app/instance` mantém o SQLite persistente mesmo ao recriar os containers.
+- O volume `./instance:/app/instance` mantém o SQLite persistente mesmo ao recriar o container.
 - Health check: `GET /healthz`.
 
 ### Plataforma gratuita (Render) — site público protegido
@@ -209,8 +158,6 @@ O repositório inclui `render.yaml`, então o deploy pode ser feito por **Bluepr
 
 **Limitações do plano Free:** o sistema de arquivos é efêmero (elogios criados/deletados somem no restart, mas o seed restaura os 40 iniciais) e o serviço hiberna após inatividade (~30s na primeira visita). Para persistência, use um plano com Disk persistente em `/app/instance`, PythonAnywhere ou um VPS.
 
-**Bot depois:** suba um **Background Worker** (mesmo Dockerfile, Start Command `python run_bot.py`) com `BOT_TOKEN`, `ALLOWED_CHAT_IDS`, `API_BASE_URL=<URL pública da API>` e `DAILY_TZ`; ou mantenha o bot no seu PC/compose apontando para a URL pública.
-
 > Nunca coloque o banco dentro da imagem nem commite `.env` ou `*.db`.
 
 ### Backup e restauração
@@ -219,7 +166,9 @@ O repositório inclui `render.yaml`, então o deploy pode ser feito por **Bluepr
 ./scripts/backup_db.sh          # cria backups/elogios-YYYY-MM-DD.db (mantém os 7 últimos)
 ```
 
-O script usa a API de backup do `sqlite3` (consistente mesmo com WAL ativo). Para restaurar, pare a API/bot, substitua `instance/elogios.db` pelo backup desejado e reinicie.
+O script usa a API de backup do `sqlite3` (consistente mesmo com WAL ativo). Para restaurar, pare a API, substitua `instance/elogios.db` pelo backup desejado e reinicie.
+
+> Se você usava uma versão anterior deste repositório com o bot, o banco antigo pode conter as tabelas `reescritas` e `ia_uso`. Elas não são mais criadas nem consultadas; para limpar, remova-as manualmente com `sqlite3 instance/elogios.db 'DROP TABLE IF EXISTS reescritas; DROP TABLE IF EXISTS ia_uso;'` com a API parada.
 
 ---
 

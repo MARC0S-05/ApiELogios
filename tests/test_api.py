@@ -55,7 +55,7 @@ def test_aleatorio_nao_repite_por_chat(client):
 
 def test_aleatorio_sem_elogios(app):
     with app.app_context():
-        from api import db
+        from app import db
 
         conn = db.conectar(app.config["DATABASE_PATH"])
         conn.execute("DELETE FROM elogios")
@@ -110,7 +110,7 @@ def test_curtidas(client):
 
 
 def test_modo_somente_leitura(monkeypatch, tmp_path):
-    from api.app import create_app
+    from app import create_app
 
     monkeypatch.setenv("API_SOMENTE_LEITURA", "1")
     cliente = create_app(database_path=tmp_path / "readonly.db").test_client()
@@ -132,7 +132,7 @@ def test_modo_somente_leitura(monkeypatch, tmp_path):
 
 
 def test_rate_limit(monkeypatch, tmp_path):
-    from api.app import create_app
+    from app import create_app
 
     monkeypatch.setenv("RATE_LIMIT_MAX", "2")
     monkeypatch.setenv("RATE_LIMIT_WINDOW", "60")
@@ -189,7 +189,7 @@ def test_contrato_v1_e_aviso_legado(client):
 def test_persistencia_apos_reabrir(app, tmp_path):
     client = app.test_client()
     criado = client.post("/elogios", json={"mensagem": "Sobrevive ao restart"}).get_json()
-    from api.app import create_app
+    from app import create_app
 
     novo_client = create_app(database_path=tmp_path / "elogios.db").test_client()
     assert novo_client.get(f"/elogios/{criado['id']}").status_code == 200
