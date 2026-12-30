@@ -110,42 +110,43 @@ def aleatorio(
     """Sorteia priorizando elogios ainda não enviados a (chat_id, canal).
 
     Quando todos já foram enviados, reinicia o ciclo para esse par.
+    Complexidade: O(N + E) em leitura única + memória O(N).
+    A subconsulta NOT EXISTS foi substituída por busca em set (hash), que é O(1) por item.
     """
     if total(conn) == 0:
         raise NaoEncontrado("Nenhum elogio cadastrado")
 
     chat_id = str(chat_id)
-    nao_enviados = conn.execute(
-        """
-        SELECT e.* FROM elogios e
-        WHERE NOT EXISTS (
-            SELECT 1 FROM enviados v
-            WHERE v.elogio_id = e.id AND v.chat_id = ? AND v.canal = ?
+    # 1. Buscar IDs já enviados para esse par em um set (hash) — O(1) por conferência
+    enviados = {
+        row[0]
+        for row in conn.execute(
+            "SELECT elogio_id FROM enviados WHERE chat_id = ? AND canal = ?",
+            (chat_id, canal),
         )
-        """,
-        (chat_id, canal),
-    ).fetchall()
+    }
 
-    if not nao_enviados:
+    # 2. Montar o pool: elogios cujo id NÃO está no set de enviados
+    pool = [r for r in conn.execute("SELECT * FROM elogios").fetchall() if r["id"] not in enviados]
+
+    # 3. Se o pool ficou vazio (todos já foram enviados), redefinir o ciclo
+    if not pool:
         conn.execute(
             "DELETE FROM enviados WHERE chat_id = ? AND canal = ?",
             (chat_id, canal),
         )
         conn.commit()
-        nao_enviados = conn.execute("SELECT * FROM elogios").fetchall()
+        pool = conn.execute("SELECT * FROM elogios").fetchall()
 
+    # 4. Ponderação: 70% de chance de escolher entre os favoritos (curtidos), resto do pool
     curtidos = {
         row[0]
         for row in conn.execute(
             "SELECT elogio_id FROM curtidas WHERE chat_id = ?", (chat_id,)
         )
     }
-    favoritos = [row for row in nao_enviados if row["id"] in curtidos]
-    pool = (
-        favoritos
-        if favoritos and random.random() < 0.7
-        else nao_enviados
-    )
+    favoritos = [row for row in pool if row["id"] in curtidos]
+    pool = favoritos if favoritos and random.random() < 0.7 else pool
 
     row = random.choice(pool)
     marcar_enviado(conn, row["id"], chat_id, canal)
@@ -208,6 +209,7 @@ def atualizar(
 def remover(conn: sqlite3.Connection, id: int) -> int:
     buscar(conn, id)
     conn.execute("DELETE FROM enviados WHERE elogio_id = ?", (id,))
+    conn.execute("DELETE FROM curtidas WHERE elogio_id = ?", (id,))
     conn.execute("DELETE FROM elogios WHERE id = ?", (id,))
     conn.commit()
     return id

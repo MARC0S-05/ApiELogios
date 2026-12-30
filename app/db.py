@@ -29,6 +29,13 @@ CREATE TABLE IF NOT EXISTS curtidas (
 );
 """
 
+# Índices idempotentes — criados uma vez; não afetam performance de escrita.
+INDEX_SQL = """
+CREATE INDEX IF NOT EXISTS idx_elogios_categoria ON elogios(categoria);
+CREATE INDEX IF NOT EXISTS idx_enviados_par ON enviados(chat_id, canal, elogio_id);
+CREATE INDEX IF NOT EXISTS idx_curtidas_par ON curtidas(chat_id, elogio_id);
+"""
+
 
 def caminho_db() -> Path:
     return Path(os.environ.get("DATABASE_PATH", DEFAULT_DB_PATH)).expanduser()
@@ -46,6 +53,7 @@ def conectar(caminho: str | Path | None = None) -> sqlite3.Connection:
 
 def criar_tabelas(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    conn.executescript(INDEX_SQL)
 
     try:
         from . import dados
