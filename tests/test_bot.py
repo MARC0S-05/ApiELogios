@@ -15,8 +15,14 @@ def test_config_sem_token(monkeypatch):
         carregar_config()
 
 
+def test_config_token_placeholder(monkeypatch):
+    monkeypatch.setenv("BOT_TOKEN", "seu_token_do_botfather")
+    with pytest.raises(ConfigInvalida, match="BOT_TOKEN"):
+        carregar_config()
+
+
 def test_config_valida(monkeypatch):
-    monkeypatch.setenv("BOT_TOKEN", "123:abc")
+    monkeypatch.setenv("BOT_TOKEN", "123456789:AAF" + "x" * 20)
     monkeypatch.setenv("ALLOWED_CHAT_IDS", "10, 20")
     monkeypatch.setenv("DAILY_HOUR", "07:30")
     cfg = carregar_config()

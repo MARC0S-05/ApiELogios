@@ -1,9 +1,17 @@
 """Aplicação web/API do BomplimentsAPI (compatibilidade e dev local).
 
-O núcleo reutilizável está no pacote `app/`.
+O núcleo reutilizável está no pacote `app/` na raiz do repositório.
 """
 
 import os
+import sys
+from pathlib import Path
+
+# Ao rodar `python api/app.py`, sys.path[0] é api/ e `import app` resolveria
+# para este próprio arquivo. Colocamos a raiz do repo em primeiro lugar.
+RAIZ = Path(__file__).resolve().parent.parent
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
 
 from app import create_app as criar_aplicacao
 

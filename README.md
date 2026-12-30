@@ -60,8 +60,10 @@ ApiElogios/
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 make install                       # ou: pip install -r requirements.txt -r requirements-dev.txt
-make run                           # ou: python api/app.py
+make run                           # ou: make dev, ou: python3 api/app.py
 ```
+
+> O `Makefile` usa `PYTHON ?= python3`, então funciona tanto com o venv ativado quanto sem ele (desde que as dependências estejam instaladas).
 
 A API sobe em `http://127.0.0.1:5000` e o site em `http://127.0.0.1:5000/`.
 Variáveis úteis: `PORT` (default `5000`), `DATABASE_PATH` (default `instance/elogios.db`), `FLASK_CONFIG` (`development` | `testing` | `production`).

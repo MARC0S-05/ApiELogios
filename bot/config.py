@@ -1,9 +1,12 @@
 """Configuração do bot via variáveis de ambiente (sem segredos no código)."""
 
 import os
+import re
 from dataclasses import dataclass
 from datetime import time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+TOKEN_TELEGRAM = re.compile(r"^\d+:[A-Za-z0-9_-]{10,}$")
 
 
 class ConfigInvalida(ValueError):
@@ -21,10 +24,11 @@ class Config:
 
 def carregar_config() -> Config:
     token = os.environ.get("BOT_TOKEN", "").strip()
-    if not token:
+    if not token or not TOKEN_TELEGRAM.match(token):
         raise ConfigInvalida(
-            "BOT_TOKEN não definido. Copie .env.example para .env, "
-            "preencha o token do @BotFather e execute: python run_bot.py"
+            "BOT_TOKEN inválido ou ainda é o placeholder de .env.example. "
+            "Gere o token com @BotFather (/newbot), preencha BOT_TOKEN no .env "
+            "e execute: python run_bot.py"
         )
 
     ids_brutos = os.environ.get("ALLOWED_CHAT_IDS", "")

@@ -1,16 +1,20 @@
-.PHONY: install test lint run bot
+PYTHON ?= python3
+
+.PHONY: install test lint run dev bot
 
 install:
-	python -m pip install -r requirements.txt -r requirements-dev.txt
+	$(PYTHON) -m pip install -r requirements.txt -r requirements-dev.txt
 
 test:
-	pytest -q
+	$(PYTHON) -m pytest -q
 
 lint:
-	ruff check .
+	$(PYTHON) -m ruff check .
 
 run:
-	python api/app.py
+	$(PYTHON) api/app.py
+
+dev: run
 
 bot:
-	python run_bot.py
+	$(PYTHON) run_bot.py
