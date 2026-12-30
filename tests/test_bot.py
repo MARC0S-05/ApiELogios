@@ -72,3 +72,29 @@ def test_persona_com_falha_de_rede_retorna_none(monkeypatch, tmp_path):
     monkeypatch.setattr(httpx, "Client", lambda **_kwargs: ClienteFalho())
     persona = Persona(db_path=tmp_path / "ia.db")
     assert persona.personalizar("Você é Radiante", {}, 2, "42") is None
+
+
+def test_email_adapter_sem_config(monkeypatch):
+    from bot.adapters.email import EmailAdapter
+
+    for chave in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS", "EMAIL_FROM"):
+        monkeypatch.delenv(chave, raising=False)
+    assert not EmailAdapter().configurado()
+
+
+def test_telegram_adapter():
+    import asyncio
+
+    from bot.adapters.telegram import TelegramAdapter
+
+    chamados = []
+
+    class BotFalso:
+        async def send_message(self, chat_id, text):
+            chamados.append((chat_id, text))
+
+    async def executar():
+        await TelegramAdapter(BotFalso()).enviar("42", "💌 Oi")
+
+    asyncio.run(executar())
+    assert chamados == [(42, "💌 Oi")]
