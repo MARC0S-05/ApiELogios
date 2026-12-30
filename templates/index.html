@@ -7,15 +7,50 @@
     <title>BomplimentsAPI</title>
 </head>
 <body>
-    <div class="card">
+    <main class="card">
+        <div class="card-top">
+            <span id="total" class="badge" aria-live="polite">Carregando...</span>
+        </div>
         <h1>BomplimentsAPI</h1>
         <p class="subtitle">Um elogio do fundo do coração para alegrar seu dia</p>
+
         <div class="search-row">
             <input type="number" id="searchInput" min="1" max="40" placeholder="Número de 1 a 40" aria-label="Número do elogio">
             <button id="buscar" type="button">Buscar</button>
         </div>
+
+        <div class="actions">
+            <button id="surpreenda" class="secondary" type="button">✨ Surpreenda-me</button>
+            <button id="copiar" class="secondary" type="button" aria-label="Copiar elogio" hidden>Copiar</button>
+            <button id="favoritar" class="heart" type="button" aria-label="Favoritar elogio" hidden>♡</button>
+        </div>
+
         <div id="result" aria-live="polite"></div>
-    </div>
+        <div id="feedback" class="feedback" aria-live="polite"></div>
+
+        <section id="guardados" class="guardados" hidden>
+            <h2>Guardados</h2>
+            <ul id="guardadosLista"></ul>
+        </section>
+
+        <details id="explorar">
+            <summary>Explorar todos os elogios</summary>
+            <label class="filtro">
+                Categoria
+                <select id="filtroCategoria" aria-label="Filtrar por categoria">
+                    <option value="">Todas</option>
+                    <option value="amor">Amor</option>
+                    <option value="amizade">Amizade</option>
+                    <option value="animo">Ânimo</option>
+                    <option value="trabalho">Trabalho</option>
+                    <option value="aparencia">Aparência</option>
+                    <option value="familia">Família</option>
+                    <option value="geral">Geral</option>
+                </select>
+            </label>
+            <div id="grade" class="grade"></div>
+        </details>
+    </main>
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
 </body>
 </html>
