@@ -18,4 +18,4 @@ RUN useradd --create-home --uid 10001 appuser \
 USER appuser
 
 EXPOSE 5000
-CMD ["sh", "-c", "exec gunicorn -w 2 -b 0.0.0.0:${PORT:-5000} wsgi:app"]
+CMD ["sh", "-c", "exec gunicorn -w 2 --preload -b 0.0.0.0:${PORT:-5000} wsgi:app"]

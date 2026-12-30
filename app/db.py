@@ -1,8 +1,16 @@
 import os
 import sqlite3
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+
 DEFAULT_DB_PATH = "instance/elogios.db"
+BUSY_TIMEOUT_MS = 30_000
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS elogios (
@@ -44,17 +52,52 @@ def caminho_db() -> Path:
 def conectar(caminho: str | Path | None = None) -> sqlite3.Connection:
     path = Path(caminho) if caminho is not None else caminho_db()
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path, timeout=BUSY_TIMEOUT_MS / 1000)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
 
 
+@contextmanager
+def _lock_inicializacao(caminho: Path):
+    """Trava exclusiva entre processos para criar tabelas, índices e seed.
+
+    Sem ela, múltiplos workers do gunicorn inicializando ao mesmo tempo disputam
+    a mudança para WAL e a inserção do seed (`database is locked` / UNIQUE).
+    """
+    if fcntl is None or not str(caminho):
+        yield
+        return
+
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    with open(caminho.with_name(caminho.name + ".init.lock"), "a+") as arquivo:
+        fcntl.flock(arquivo, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(arquivo, fcntl.LOCK_UN)
+
+
+def _habilitar_wal(conn: sqlite3.Connection) -> None:
+    """Ativa WAL (persistente no arquivo) com retentativa se houver lock momentâneo."""
+    for tentativa in range(10):
+        try:
+            if str(conn.execute("PRAGMA journal_mode=WAL").fetchone()[0]).lower() == "wal":
+                return
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc).lower() or tentativa == 9:
+                raise
+        time.sleep(0.05 * (tentativa + 1))
+
+
 def criar_tabelas(conn: sqlite3.Connection) -> None:
-    conn.executescript(SCHEMA)
-    conn.executescript(INDEX_SQL)
+    caminho = Path(conn.execute("PRAGMA database_list").fetchone()[2] or "")
+    with _lock_inicializacao(caminho):
+        _habilitar_wal(conn)
+        conn.executescript(SCHEMA)
+        conn.executescript(INDEX_SQL)
 
-    from . import dados
+        from . import dados
 
-    dados.seed(conn)
+        dados.seed(conn)

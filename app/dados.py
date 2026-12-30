@@ -55,8 +55,9 @@ def seed(conn) -> int:
         if mensagem not in existentes
     ]
     if novos:
-        conn.executemany(
-            "INSERT INTO elogios (mensagem, categoria) VALUES (?, ?)", novos
+        cur = conn.executemany(
+            "INSERT OR IGNORE INTO elogios (mensagem, categoria) VALUES (?, ?)", novos
         )
         conn.commit()
-    return len(novos)
+        return cur.rowcount
+    return 0

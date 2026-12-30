@@ -193,3 +193,41 @@ def test_persistencia_apos_reabrir(app, tmp_path):
 
     novo_client = create_app(database_path=tmp_path / "elogios.db").test_client()
     assert novo_client.get(f"/elogios/{criado['id']}").status_code == 200
+
+
+def test_inicializacao_concorrente_de_workers(tmp_path):
+    """Múltiplos processos inicializando o mesmo banco não devem disputar WAL/seed."""
+    import os
+    import subprocess
+    import sys
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+
+    from app import db, repo
+
+    raiz = Path(__file__).resolve().parent.parent
+    env = {**os.environ, "PYTHONPATH": str(raiz)}
+    caminho = tmp_path / "elogios.db"
+    script = f"from app import create_app; create_app(database_path={str(caminho)!r})"
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        resultados = list(
+            pool.map(
+                lambda _: subprocess.run(
+                    [sys.executable, "-c", script],
+                    env=env,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                ),
+                range(4),
+            )
+        )
+    for res in resultados:
+        assert res.returncode == 0, res.stderr
+
+    conn = db.conectar(caminho)
+    try:
+        assert repo.total(conn) == 40
+    finally:
+        conn.close()
