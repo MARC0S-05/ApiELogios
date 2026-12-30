@@ -47,7 +47,7 @@ def test_buscar_por_id(client):
 
 def test_aleatorio_nao_repite_por_chat(client):
     vistos = [
-        client.get("/elogios/aleatorio?chat_id=42&canal=telegram").get_json()["id"]
+        client.get("/elogios/aleatorio?chat_id=42&canal=web").get_json()["id"]
         for _ in range(5)
     ]
     assert len(set(vistos)) == 5

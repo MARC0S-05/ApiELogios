@@ -96,7 +96,7 @@ async function buscarElogio() {
 
   setLoading(true);
   try {
-    mostrarResultado(await requestJson(`/elogios/${id}`));
+    mostrarResultado(await requestJson(`/api/v1/elogios/${id}`));
   } catch (erro) {
     mostrarErro(erro.message);
   } finally {
@@ -108,7 +108,7 @@ async function surpreender() {
   setLoading(true);
   try {
     mostrarResultado(
-      await requestJson("/elogios/aleatorio?chat_id=web&canal=web")
+      await requestJson("/api/v1/elogios/aleatorio?chat_id=web&canal=web")
     );
   } catch (erro) {
     mostrarErro(erro.message);
@@ -119,12 +119,27 @@ async function surpreender() {
 
 async function copiarMensagem() {
   if (!itemAtual) return;
-  try {
-    await navigator.clipboard.writeText(itemAtual.mensagem);
-    feedback("Copiado ✔");
-  } catch {
-    feedback("Não foi possível copiar. Tenta selecionar o texto.");
+
+  // navigator.clipboard não existe em HTTP sem TLS ou em contextos sem HTTPS.
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(itemAtual.mensagem);
+      feedback("Copiado ✔");
+      return;
+    } catch {
+      // Tenta o fallback legado abaixo.
+    }
   }
+
+  const area = document.createElement("textarea");
+  area.value = itemAtual.mensagem;
+  area.readOnly = true;
+  area.hidden = true;
+  document.body.appendChild(area);
+  area.select();
+  const copiou = document.execCommand("copy");
+  area.remove();
+  feedback(copiou ? "Copiado ✔" : "Não foi possível copiar. Tenta selecionar o texto.");
 }
 
 function favoritos() {
@@ -161,7 +176,7 @@ async function carregarGuardados() {
   if (!ids.length) return;
 
   const resultados = await Promise.allSettled(
-    ids.map((id) => requestJson(`/elogios/${id}`))
+    ids.map((id) => requestJson(`/api/v1/elogios/${id}`))
   );
   resultados.forEach((res) => {
     if (res.status !== "fulfilled") return;
@@ -186,14 +201,24 @@ async function carregarTotal() {
   }
 }
 
+let gradeCache = null;
+
 async function carregarGrade() {
   if (!explorar.open) return;
-  grade.replaceChildren("Carregando... ⏳");
   const categoria = filtroCategoria.value;
-  const query = new URLSearchParams({ limite: "100" });
-  if (categoria) query.set("categoria", categoria);
+
   try {
-    const dados = await requestJson(`/elogios?${query}`);
+    if (!gradeCache || gradeCache.categoria !== categoria) {
+      grade.replaceChildren("Carregando... ⏳");
+      const query = new URLSearchParams({ limite: "100" });
+      if (categoria) query.set("categoria", categoria);
+      gradeCache = {
+        categoria,
+        dados: await requestJson(`/api/v1/elogios?${query}`),
+      };
+    }
+
+    const dados = gradeCache.dados;
     grade.replaceChildren();
     dados.itens.forEach((item) => {
       const botao = document.createElement("button");
