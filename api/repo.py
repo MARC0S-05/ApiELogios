@@ -130,9 +130,32 @@ def aleatorio(
         conn.commit()
         nao_enviados = conn.execute("SELECT * FROM elogios").fetchall()
 
-    row = random.choice(nao_enviados)
+    curtidos = {
+        row[0]
+        for row in conn.execute(
+            "SELECT elogio_id FROM curtidas WHERE chat_id = ?", (chat_id,)
+        )
+    }
+    favoritos = [row for row in nao_enviados if row["id"] in curtidos]
+    pool = (
+        favoritos
+        if favoritos and random.random() < 0.7
+        else nao_enviados
+    )
+
+    row = random.choice(pool)
     marcar_enviado(conn, row["id"], chat_id, canal)
     return _item(row)
+
+
+def registrar_curtida(conn: sqlite3.Connection, elogio_id: int, chat_id: str) -> dict:
+    buscar(conn, elogio_id)
+    conn.execute(
+        "INSERT OR IGNORE INTO curtidas (elogio_id, chat_id) VALUES (?, ?)",
+        (elogio_id, str(chat_id)),
+    )
+    conn.commit()
+    return {"elogio_id": elogio_id, "chat_id": str(chat_id), "curtido": True}
 
 
 def criar(

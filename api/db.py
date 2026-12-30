@@ -19,6 +19,14 @@ CREATE TABLE IF NOT EXISTS enviados (
     canal TEXT NOT NULL DEFAULT 'web',
     enviado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
+
+CREATE TABLE IF NOT EXISTS curtidas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    elogio_id INTEGER NOT NULL REFERENCES elogios(id),
+    chat_id TEXT NOT NULL,
+    criado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE (elogio_id, chat_id)
+);
 """
 
 

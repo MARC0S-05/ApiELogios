@@ -99,6 +99,16 @@ def test_atualizar_e_remover(client):
     assert client.delete("/elogios/1").status_code == 404
 
 
+def test_curtidas(client):
+    resp = client.post("/curtidas", json={"elogio_id": 1, "chat_id": "42"})
+    assert resp.status_code == 201
+    assert resp.get_json() == {"elogio_id": 1, "chat_id": "42", "curtido": True}
+    # Idempotente
+    assert client.post("/curtidas", json={"elogio_id": 1, "chat_id": "42"}).status_code == 201
+    assert client.post("/curtidas", json={"elogio_id": 99999}).status_code == 404
+    assert client.post("/curtidas", json={}).status_code == 400
+
+
 def test_persistencia_apos_reabrir(app, tmp_path):
     client = app.test_client()
     criado = client.post("/elogios", json={"mensagem": "Sobrevive ao restart"}).get_json()

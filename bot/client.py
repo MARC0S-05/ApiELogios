@@ -43,3 +43,13 @@ class ApiClient:
 
     async def listar(self, **params) -> dict:
         return await self._get("/elogios", params or None)
+
+    async def registrar_curtida(self, elogio_id: int, chat_id: str) -> dict:
+        try:
+            resposta = await self._http.post(
+                "/curtidas", json={"elogio_id": elogio_id, "chat_id": str(chat_id)}
+            )
+            resposta.raise_for_status()
+            return resposta.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ApiIndisponivel(f"Falha ao registrar curtida: {exc}") from exc

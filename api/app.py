@@ -148,6 +148,21 @@ def create_app(database_path: str | Path | None = None) -> Flask:
         finally:
             conn.close()
 
+    @app.route("/curtidas", methods=["POST"])
+    def create_curtida():
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            raise repo.ErroValidacao("Payload JSON inválido")
+        elogio_id = data.get("elogio_id")
+        chat_id = data.get("chat_id", "web")
+        if not isinstance(elogio_id, int) or isinstance(elogio_id, bool) or elogio_id < 1:
+            raise repo.ErroValidacao("elogio_id deve ser um inteiro positivo")
+        conn = abrir_conexao()
+        try:
+            return jsonify(repo.registrar_curtida(conn, elogio_id, chat_id)), 201
+        finally:
+            conn.close()
+
     return app
 
 

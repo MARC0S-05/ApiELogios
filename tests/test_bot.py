@@ -41,3 +41,34 @@ def test_client_api_indisponivel():
             await client.aclose()
 
     asyncio.run(executar())
+
+
+def test_persona_sem_chave_retorna_none(monkeypatch, tmp_path):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    from bot.persona import Persona
+
+    persona = Persona(db_path=tmp_path / "ia.db")
+    assert persona.personalizar("Você é Radiante", {}, 1, "42") is None
+
+
+def test_persona_com_falha_de_rede_retorna_none(monkeypatch, tmp_path):
+    import httpx
+
+    from bot.persona import Persona
+
+    monkeypatch.setenv("OPENAI_API_KEY", "teste")
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://localhost:1/v1")
+
+    class ClienteFalho:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return None
+
+        def post(self, *_args, **_kwargs):
+            raise httpx.ConnectError("falha")
+
+    monkeypatch.setattr(httpx, "Client", lambda **_kwargs: ClienteFalho())
+    persona = Persona(db_path=tmp_path / "ia.db")
+    assert persona.personalizar("Você é Radiante", {}, 2, "42") is None
